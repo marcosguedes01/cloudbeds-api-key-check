@@ -7,7 +7,7 @@ A single-file example of how we validate a Cloudbeds API key before using it in 
 It sends one read-only request and nothing else:
 
 ```
-GET https://api.cloudbeds.com/api/v1.2/getHotels?pageNumber=1&pageSize=20
+GET https://api.cloudbeds.com/api/v1.2/getHotels?pageNumber=1&pageSize=20&propertyID=<PROPERTY_ID>
 x-api-key: <API_KEY>
 Accept: application/json
 ```
@@ -21,11 +21,17 @@ Node.js 18 or later. No packages to install.
 
 ## How to run
 
-Pass the API key as the only parameter.
+Pass the API key and, optionally, the property ID.
 
 ```
-node check_api_key.js <API_KEY>
+node check_api_key.js <API_KEY> [PROPERTY_ID]
 ```
+
+### When to pass the property ID
+
+If the Cloudbeds login that created the key has access to more than one property, and those properties are
+hosted on different Cloudbeds servers, a request without `propertyID` may be routed to the wrong server and
+rejected. The property ID must be in the URL: sending it in a request header does not work.
 
 The key is printed masked (last 4 characters only). Note that a key typed on the command line stays in your
 terminal history.
@@ -36,7 +42,7 @@ Successful connection (sample values):
 
 ```
 Time (UTC) : 2026-01-15 14:00:00
-Request    : GET https://api.cloudbeds.com/api/v1.2/getHotels?pageNumber=1&pageSize=20
+Request    : GET https://api.cloudbeds.com/api/v1.2/getHotels?pageNumber=1&pageSize=20&propertyID=000000
 Header     : x-api-key: ****AB12
 
 SUCCESS
@@ -46,7 +52,7 @@ SUCCESS
   x-request-id: <request id>
 ```
 
-Failed connection (the error we are currently receiving):
+Failed connection (a valid key used without the property ID):
 
 ```
 Time (UTC) : 2026-01-15 14:00:00
@@ -57,6 +63,8 @@ FAILED
   HTTP status : 200
   Error       : User associated with access_token does not have access to provided (or any) properties
   x-request-id: <request id>
+
+HINT: If your login has access to more than one property, pass the property ID as the second argument.
 ```
 
 Note that this error comes with HTTP status 200, so checking the status code alone is not enough.

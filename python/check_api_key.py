@@ -1,8 +1,10 @@
 """Check whether a Cloudbeds API key can connect to the PMS API.
 
-    python check_api_key.py <API_KEY>
+    python check_api_key.py <API_KEY> [PROPERTY_ID]
 
 Sends a single read-only request (GET getHotels) and prints the result.
+PROPERTY_ID is added to the URL as ?propertyID=. It is needed when the login has access to more than one
+property, otherwise the request may be rejected even though the key is valid.
 Python 3.8+, standard library only. The full API key is never printed.
 Exit code: 0 = connected, 1 = failed, 2 = wrong usage.
 """
@@ -44,7 +46,7 @@ def fail(reason, status=None, request_id=None):
 
 
 def main(argv):
-    if len(argv) != 2 or argv[1] in ("-h", "--help"):
+    if len(argv) not in (2, 3) or argv[1] in ("-h", "--help"):
         print(__doc__)
         return 2
     api_key = argv[1].strip()
@@ -52,7 +54,15 @@ def main(argv):
         print("The API key is empty or has spaces/unsupported characters. Please copy it again.")
         return 2
 
-    url = f"{URL}?{urllib.parse.urlencode(PARAMS)}"
+    property_id = argv[2].strip() if len(argv) == 3 else None
+    if property_id is not None and not (property_id.isascii() and property_id.isdigit()):
+        print("The property ID must contain digits only.")
+        return 2
+
+    params = dict(PARAMS)
+    if property_id:
+        params["propertyID"] = property_id
+    url = f"{URL}?{urllib.parse.urlencode(params)}"
     masked_key = "****" + api_key[-4:] if len(api_key) > 8 else "****"
     print(f"Time (UTC) : {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}")
     print(f"Request    : GET {url}")
@@ -71,7 +81,10 @@ def main(argv):
         return fail(f"response is not a JSON object: {text[:200]!r}", status, request_id)
     if status != 200 or body.get("success") is not True:
         reason = body.get("message") or body.get("detail") or "no error message in the response"
-        return fail(reason, status, request_id)
+        code = fail(reason, status, request_id)
+        if not property_id and "does not have access" in str(reason):
+            print("\nHINT: If your login has access to more than one property, pass the property ID as the second argument.")
+        return code
 
     properties = body.get("data")
     if not isinstance(properties, list):
